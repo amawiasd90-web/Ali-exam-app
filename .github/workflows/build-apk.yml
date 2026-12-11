@@ -39,6 +39,21 @@ jobs:
           f=android/app/src/main/AndroidManifest.xml
           sed -i 's#</manifest>#    <uses-permission android:name="android.permission.CAMERA" />\n    <uses-feature android:name="android.hardware.camera" android:required="false" />\n</manifest>#' "$f"
 
+      - name: App icon
+        run: cp -r resources/android/res/. android/app/src/main/res/
+
+      - name: Stable signing key (optional)
+        env:
+          KS: ${{ secrets.KEYSTORE_B64 }}
+        run: |
+          if [ -n "$KS" ]; then
+            mkdir -p ~/.android
+            echo "$KS" | base64 -d > ~/.android/debug.keystore
+            echo "Using stable signing key"
+          else
+            echo "No KEYSTORE_B64 secret: using default debug key"
+          fi
+
       - run: npx cap sync android
 
       - name: Build debug APK
