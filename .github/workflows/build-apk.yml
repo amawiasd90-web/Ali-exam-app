@@ -42,6 +42,13 @@ jobs:
       - name: App icon
         run: cp -r resources/android/res/. android/app/src/main/res/
 
+      - name: App version
+        run: |
+          f=android/app/build.gradle
+          sed -i "s/versionCode [0-9]*/versionCode ${{ github.run_number }}/" "$f"
+          sed -i "s/versionName \"[^\"]*\"/versionName \"1.${{ github.run_number }}\"/" "$f"
+          grep -n "versionCode\|versionName" "$f"
+
       - name: Stable signing key (optional)
         env:
           KS: ${{ secrets.KEYSTORE_B64 }}
@@ -50,6 +57,7 @@ jobs:
             mkdir -p ~/.android
             echo "$KS" | base64 -d > ~/.android/debug.keystore
             echo "Using stable signing key"
+            keytool -list -keystore ~/.android/debug.keystore -storepass android | grep -i "fingerprint" || true
           else
             echo "No KEYSTORE_B64 secret: using default debug key"
           fi
