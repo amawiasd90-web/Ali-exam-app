@@ -49,15 +49,27 @@ jobs:
           sed -i "s/versionName \"[^\"]*\"/versionName \"1.${{ github.run_number }}\"/" "$f"
           grep -n "versionCode\|versionName" "$f"
 
-      - name: Stable signing key (optional)
+      - name: Stable signing key
         env:
           KS: ${{ secrets.KEYSTORE_B64 }}
         run: |
           if [ -n "$KS" ]; then
-            mkdir -p ~/.android
-            echo "$KS" | base64 -d > ~/.android/debug.keystore
-            echo "Using stable signing key"
-            keytool -list -keystore ~/.android/debug.keystore -storepass android | grep -i "fingerprint" || true
+            echo "$KS" | base64 -d > android/app/arhaba.keystore
+            keytool -list -keystore android/app/arhaba.keystore -storepass android | grep -i "fingerprint"
+            {
+              echo ""
+              echo "android {"
+              echo "    signingConfigs {"
+              echo "        debug {"
+              echo "            storeFile file('arhaba.keystore')"
+              echo "            storePassword 'android'"
+              echo "            keyAlias 'androiddebugkey'"
+              echo "            keyPassword 'android'"
+              echo "        }"
+              echo "    }"
+              echo "}"
+            } >> android/app/build.gradle
+            echo "Stable key configured in gradle"
           else
             echo "No KEYSTORE_B64 secret: using default debug key"
           fi
@@ -72,6 +84,11 @@ jobs:
 
       - name: Rename APK
         run: cp android/app/build/outputs/apk/debug/app-debug.apk ../arhaba-exam-app.apk
+
+      - name: Show APK signature
+        run: |
+          AS=$(ls $ANDROID_HOME/build-tools/*/apksigner | tail -1)
+          "$AS" verify --print-certs ../arhaba-exam-app.apk | grep -i "SHA-256" || true
 
       - uses: actions/upload-artifact@v4
         with:
